@@ -1,5 +1,9 @@
 # Changelog
 
+## [1.11.1] - 2026-11-13
+
+- Source code and issue tracker links (repository, tracker) now point to the public GitLab repository: https://gitlab.com/geophilo1/osm_3d_model
+
 ## [1.11.0] - 2026-11-11
 
 - Four new dynamic facade styles in the shared material catalogue: **Glass** (full-height curtain wall, used for towers of 12+ floors), **Townhouse** (narrow brick bays with shutters), **Loft** (large steel-framed windows over shops) and **Coastal** (white render, shutters and deep balconies). Auto mode uses Glass, Townhouse and Loft; Coastal is offered in the Style dock and QGIS Quick Style.
