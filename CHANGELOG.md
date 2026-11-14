@@ -20,6 +20,12 @@
   longer counts a folder of your own in the runs folder as a run it would
   delete, which made it report one run as "could not be deleted", and it says
   up front when a run is kept because a layer of the open project reads it.
+- Buildings with an OpenStreetMap `height` but no roof tags are as tall as
+  OSM says in the 3D viewer. The viewer put its default pitched roof on top of
+  that height, which already includes the roof, so a building tagged 12 m
+  stood 14 m tall; the roof now fits under the height (at most 30 % of it) and
+  the walls stop lower. Heights from level counts and roofs from OSM roof tags
+  are unchanged.
 
 ## [1.11.1] - 2026-11-13
 

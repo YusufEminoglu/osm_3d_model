@@ -59,6 +59,32 @@ export function wallBase(props, top) {
   return base;
 }
 
+/** Largest share of an OSM `height` a default roof may take (as on the QGIS side). */
+export const DEFAULT_ROOF_SHARE = 0.3;
+
+/**
+ * Wall top and roof rise for a building whose pitched roof the viewer draws.
+ *
+ * OSM `height` is the top of the roof. When the export's height came from
+ * that tag (height_source "height") and OSM gave no roof rise (roof_height 0),
+ * the viewer's default roof is fitted under it: the rise is at most
+ * DEFAULT_ROOF_SHARE of the height and the walls stop that much lower, never
+ * below base + MIN_WALL_M, so the building is as tall as OSM says; with no
+ * room for a roof it gets a flat one. Every other building keeps its wall top
+ * and rise. Returns { top, rise }.
+ */
+export function fitRoofUnderHeight(props, top, rise, base = 0) {
+  const source = String(propValue(props, ['height_source']) ?? '').trim().toLowerCase();
+  const tagged = numberProp(props, ROOF_RISE_FIELDS);
+  if (source !== 'height' || (tagged !== null && tagged > 0) || !(rise > 0) || !(top > 0)) {
+    return { top, rise };
+  }
+  const wanted = Math.min(rise, DEFAULT_ROOF_SHARE * top);
+  const fitted = Math.max((Number(base) || 0) + MIN_WALL_M, top - wanted);
+  if (!(fitted < top)) return { top, rise: 0 };
+  return { top: fitted, rise: top - fitted };
+}
+
 /** Roof rise in metres: roof_height when above 0, else the viewer's default. */
 export function roofRise(props, fallback) {
   const rise = numberProp(props, ROOF_RISE_FIELDS);

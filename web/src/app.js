@@ -38,7 +38,7 @@ import {
   setDynamicFacadeNight
 } from './facade_dynamic.js';
 import { FACADES, FACADE_TEXTURE_GRID, ROOFS, ROOF_LABELS, catalogueName, surfacesFor } from './material_catalogue.js';
-import { roofRise, wallBase, wallTop } from './building_heights.js';
+import { fitRoofUnderHeight, roofRise, wallBase, wallTop } from './building_heights.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const isPortableMode = urlParams.has('portable') || urlParams.get('portable') === '1';
@@ -6584,8 +6584,8 @@ async function buildBuildingLayer(buildingsGeo, buildToken = sceneBuildToken) {
     const levels = buildingLevels(f.properties);
     const featureFloorHeight = parseNumberProp(props, ['planx_floor_height', 'floor_height'], fnStyle.floorHeight);
     // C3: walls from min_height (0 = on the ground) up to height.
-    const height = buildingHeightFromProps(props, levels, featureFloorHeight);
-    const minHeight = wallBase(props, height);
+    const exportTop = buildingHeightFromProps(props, levels, featureFloorHeight);
+    const minHeight = wallBase(props, exportTop);
     const featureColor = normalizeHexColor(propFirst(props, ['planx_color', 'color']), fnStyle.color);
     const selectedFacadeRaw = presetValue(propFirst(props, ['planx_facade', 'planx_texture', 'facade']), textureSets.facade, fnStyle.facade);
     const selectedFacade = normalizeFacadeKey(selectedFacadeRaw);
@@ -6629,6 +6629,16 @@ async function buildBuildingLayer(buildingsGeo, buildToken = sceneBuildToken) {
       const seedInt = Math.abs(Math.round(sx + sy)) % 97;
       const resolvedMassing = resolveBuildingMassing(requestedMassing, levels, footprintArea, fn, seedInt);
       const massingKind = minHeight > 0 && TIERED_MASSING.has(resolvedMassing) ? 'extrude+roof' : resolvedMassing;
+      const roofShapeForMassing = (massingKind === 'stepped' || massingKind === 'penthouse') && !explicitRoof
+        ? 'Flat'
+        : featureRoofShape;
+      // A pitched roof drawn by default fits under an OSM `height`, which
+      // already includes the roof: the walls stop lower instead of the roof
+      // rising above the height OSM gives (building_heights.js).
+      const pitchedRoof = massingKind !== 'extrude' && roofShapeForMassing !== 'Flat';
+      const { top: height, rise: roofRiseM } = pitchedRoof
+        ? fitRoofUnderHeight(props, exportTop, featureRoofHeight, minHeight)
+        : { top: exportTop, rise: featureRoofHeight };
       const facadeSeed = Math.abs(Math.round(sx * 7.3 + sy * 13.1)) % 4096;
       const featureFacade = autoFacade ? autoFacadeName(fn, levels, facadeSeed) : selectedFacade;
       // Dynamic styles draw their windows in the shader; photo facades are
@@ -6856,10 +6866,7 @@ async function buildBuildingLayer(buildingsGeo, buildToken = sceneBuildToken) {
 
       // 4. Roof Geometry
       if (useSeparateRoofMesh) {
-        const roofShapeForMassing = (massingKind === 'stepped' || massingKind === 'penthouse') && !explicitRoof
-          ? 'Flat'
-          : featureRoofShape;
-        const roof = roofMeshFor(finalTowerShape, finalTowerFootprint, roofBaseY, roofTowerHeight, roofShapeForMassing, featureRoofHeight);
+        const roof = roofMeshFor(finalTowerShape, finalTowerFootprint, roofBaseY, roofTowerHeight, roofShapeForMassing, roofRiseM);
         roof.material.map = featureRoofTex;
         roof.material.color = new THREE.Color(featureRoofColor);
         roof.material.needsUpdate = true;
