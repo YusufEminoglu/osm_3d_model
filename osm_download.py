@@ -119,16 +119,17 @@ SETTINGS_GROUP = "osm_3d_model/hosts"
 #: The board every download in this QGIS session shares (read at call time).
 BOARD = _hosts.HostBoard()
 
-#: When every server asked during a click was busy (HTTP 5xx, a full queue,
-#: or a query that ran out of server time), the click waits for the first
-#: server's rest to end and asks once more, instead of ending in an error the
-#: user must retry by hand.  A refusal (429, 403/406), an unreachable server,
-#: a hang or an answer too large for one download is never retried.  Read at
-#: call time, so a test can change them.
+#: When every server asked during a click was busy (HTTP 5xx or a full
+#: queue), the click waits for the first server's rest to end and asks once
+#: more, instead of ending in an error the user must retry by hand.  A
+#: refusal (429, 403/406), an unreachable server, a hang, a query that ran
+#: out of server time (it may be the area, and each try costs the server the
+#: whole time) or an answer too large for one download is never retried.
+#: Read at call time, so a test can change them.
 BUSY_RETRY_ROUNDS = 1
 #: Longest wait before that one more round; a longer rest ends the click.
 BUSY_RETRY_MAX_WAIT_S = 60.0
-_BUSY_RETRY_KINDS = frozenset({_transport.BUSY, _transport.SERVER_TIMEOUT})
+_BUSY_RETRY_KINDS = frozenset({_transport.BUSY})
 
 
 class OsmDownloadError(RuntimeError):

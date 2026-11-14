@@ -736,7 +736,9 @@ def check_empty_and_remark(c: Checks, worker: Worker, servers: FakeOverpass) -> 
     fresh(servers, a="remark", b="remark")
     run = click(worker, servers, use_cache=True)
     c.ok("remark on both: no data is trusted, nothing cached, and the advice is later or a "
-         "smaller area", run.error is not None and cache_files() == []
+         "smaller area; a query that ran out of server time is not retried, since each try "
+         "costs the server the whole time", run.error is not None and cache_files() == []
+         and run.count("a") == 1 and run.count("b") == 1 and run.elapsed < 10
          and run.message.startswith("The OpenStreetMap servers did not deliver this area in time.")
          and f"{a}, {b}: ran out of time on this query" in run.message
          and not plain_message(run.message), run.message[:200])

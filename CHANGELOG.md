@@ -2,12 +2,12 @@
 
 ## [Unreleased]
 
-- When every OpenStreetMap server asked during a run is busy (HTTP 5xx, a full
-  queue, or a query that ran out of server time), the run no longer ends in an
-  error you have to retry by hand: it waits for the first server's rest to end
-  (45 seconds after a busy answer), says so in the status line, and asks once
-  more. Cancel stops the wait at once. A server that asked to slow down or
-  refused the computer is still never retried.
+- When every OpenStreetMap server asked during a run is busy (HTTP 5xx or a
+  full queue), the run no longer ends in an error you have to retry by hand:
+  it waits for the first server's rest to end (45 seconds after a busy
+  answer), says so in the status line, and asks once more. Cancel stops the
+  wait at once. A server that asked to slow down, refused the computer, did
+  not answer or ran out of time on the query is still never retried.
 - The address a failed download asks you to report a problem at, the
   repository button and "Star the plugin" line in the viewer, and the Referer
   sent to the OpenStreetMap servers now point to the public GitLab repository
