@@ -1942,7 +1942,7 @@ body.measuring #map { cursor: crosshair; }
     .walk-readout { padding-left: 7px; }
 }
 
-/* GitHub repository link in the toolbar. An <a> styled as a tray button, so it
+/* Repository link (GitLab) in the toolbar. An <a> styled as a tray button, so it
    keeps real link behaviour (middle-click, copy address) instead of being a
    button that fakes navigation. */
 .toolbar .repo-btn {

@@ -525,7 +525,7 @@ def check_invalid(c: Checks, worker: Worker, servers: FakeOverpass) -> None:
     c.ok("400: the message says the request was rejected, where to report it, and that the "
          "other server was not asked",
          run.message.startswith("The OpenStreetMap server rejected the download request as invalid.")
-         and "github.com/YusufEminoglu/osm_3d_model/issues" in run.message
+         and "https://gitlab.com/geophilo1/osm_3d_model/-/work_items" in run.message
          and f"{a}: rejected the request as invalid (HTTP 400); {b}: not asked" in run.message,
          run.message[:240])
 
@@ -746,10 +746,11 @@ def check_identity(c: Checks, worker: Worker, servers: FakeOverpass) -> None:
     module = od()
     fresh(servers, a="ok")
     run = click(worker, servers)
-    referer = getattr(module, "REFERER", "https://github.com/YusufEminoglu/osm_3d_model")
-    c.ok("every request carries the Referer https://github.com/YusufEminoglu/osm_3d_model "
-         "(1.9.1 sent none)", run.hits and all(hit["referer"] == referer for hit in run.hits)
-         and referer == "https://github.com/YusufEminoglu/osm_3d_model",
+    referer = getattr(module, "REFERER", "")
+    c.ok("every request carries the Referer https://gitlab.com/geophilo1/osm_3d_model, the "
+         "public repository (1.9.1 sent none; 1.10-1.11 named a GitHub page visitors cannot open)",
+         run.hits and all(hit["referer"] == referer for hit in run.hits)
+         and referer == "https://gitlab.com/geophilo1/osm_3d_model",
          run.hits[0]["referer"] if run.hits else "no request")
     ua = run.hits[0]["ua"] if run.hits else ""
     if QT6:

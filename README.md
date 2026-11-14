@@ -34,7 +34,7 @@
 
 ## 📖 Documentation
 
-The **[reference manual](https://geophilo.com/osm_3d_model/manual.html)** covers the dialog, the viewer and its settings. Bugs and requests go to [GitHub issues](https://github.com/YusufEminoglu/osm_3d_model/issues).
+The **[reference manual](https://geophilo.com/osm_3d_model/manual.html)** covers the dialog, the viewer and its settings. Bugs and requests go to the [GitLab issue tracker](https://gitlab.com/geophilo1/osm_3d_model/-/work_items).
 
 ## The Product Promise
 
@@ -309,19 +309,19 @@ The browser viewer is intentionally lean and English-only. The toolbar focuses o
 | Export Studio | Save the current view as a PNG, JPEG or WebP image, an A4 PDF page or an SVG file holding the rendered image, a standalone HTML page with the image embedded, or a PNG on the clipboard, at the viewport size, Full HD, QHD, 4K or a custom size up to about 33 megapixels. Record the live canvas as WebM or MP4 video where the browser supports it. Save the city as a GLB 3D model. Every image and video export carries the OpenStreetMap attribution in a corner, and the GLB stores it in its metadata. |
 | Measure | Pick two ground points and read distance. |
 | Help | See shortcuts without leaving the viewer. |
-| GitHub | Opens the plugin's repository. A star helps it reach more planners. |
+| GitLab | Opens the plugin's repository on GitLab. A star helps it reach more planners. |
 
 ## What Is Sent Where
 
 | Service | What it receives | When |
 | --- | --- | --- |
-| Public Overpass API servers, which serve OpenStreetMap data: `overpass-api.de`, then `overpass.private.coffee` | A query for the bounding box of your study area, with a `Referer` naming the plugin | Each run, unless a stored copy of the same area, kept for a week, is used |
+| Public Overpass API servers, which serve OpenStreetMap data: `overpass-api.de`, then `overpass.private.coffee` | A query for the bounding box of your study area, with a `Referer` naming the plugin's repository | Each run, unless a stored copy of the same area, kept for a week, is used |
 | The Nominatim service of QGIS, `nominatim.qgis.org` | The place name you type | Each place search |
 | The OpenStreetMap tile servers, `tile.openstreetmap.org` | Requests for map tiles | Only after you add the OpenStreetMap basemap: to draw the map and, when it is the underlay, the image under the model |
 
 A run asks `overpass-api.de` first, because `overpass.private.coffee` did not answer at all when this release was tested and leading with it made every first run wait 55 seconds. Once a server has delivered, the one that delivered last is asked first, also after QGIS restarts. Each server gets one request per run, and another only after a dropped connection, or once when every server asked was busy: the run then waits for the first server's rest to end (45 seconds after a busy answer) and asks once more, and Cancel stops the wait.
 
-A basemap layer of your own, such as satellite tiles, is fetched from its provider when it is rendered as the underlay. Nothing else leaves your computer: the viewer runs from a local server bound to 127.0.0.1 and loads no files from the internet, and the runs, the stored copies of downloads and the server rests stay on your disk. The GitHub and OpenStreetMap links in the viewer open only when you click them.
+A basemap layer of your own, such as satellite tiles, is fetched from its provider when it is rendered as the underlay. Nothing else leaves your computer: the viewer runs from a local server bound to 127.0.0.1 and loads no files from the internet, and the runs, the stored copies of downloads and the server rests stay on your disk. The GitLab and OpenStreetMap links in the viewer open only when you click them.
 
 ## Showcase Playbook
 

@@ -8,6 +8,11 @@
   (45 seconds after a busy answer), says so in the status line, and asks once
   more. Cancel stops the wait at once. A server that asked to slow down or
   refused the computer is still never retried.
+- The address a failed download asks you to report a problem at, the
+  repository button and "Star the plugin" line in the viewer, and the Referer
+  sent to the OpenStreetMap servers now point to the public GitLab repository
+  (https://gitlab.com/geophilo1/osm_3d_model). They pointed to a GitHub page
+  that no longer opens for visitors.
 
 ## [1.11.1] - 2026-11-13
 

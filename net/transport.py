@@ -30,7 +30,9 @@ from typing import Any, Dict, Iterable, List, Optional, Sequence, Tuple
 #: An answer larger than this is cut off while it arrives and never kept.
 MAX_RESPONSE_BYTES = 128 * 1024 * 1024
 #: Where a person can report a fault in the request itself.
-ISSUES_URL = "https://github.com/YusufEminoglu/osm_3d_model/issues"
+#: The public tracker named in metadata.txt (tracker=); the GitHub address
+#: of earlier releases no longer answers visitors.
+ISSUES_URL = "https://gitlab.com/geophilo1/osm_3d_model/-/work_items"
 
 # ---------------------------------------------------------------- classes
 OK = "ok"

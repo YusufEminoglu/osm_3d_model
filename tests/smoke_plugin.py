@@ -144,6 +144,36 @@ def test_no_percent_in_metadata():
     return _ok("metadata has no literal % (breaks Hub upload)", "%" not in raw)
 
 
+def test_links_reach_the_public_repository():
+    """Every address the plugin shows or sends for itself is the public one in
+    metadata.txt. The GitHub address used up to 1.11.1 no longer answers
+    visitors, so a failure message's "report this at", the viewer's repository
+    button and the Referer the servers see all led to a dead page."""
+    meta = read_metadata()
+    repository = meta.get("repository", "").rstrip("/")
+    tracker = meta.get("tracker", "").rstrip("/")
+    from osm_3d_model import osm_download
+    from osm_3d_model.net import transport
+
+    stale = []
+    for path in sorted(PLUGIN_DIR.rglob("*")):
+        relative = path.relative_to(PLUGIN_DIR).as_posix()
+        if (not path.is_file() or path.suffix not in (".py", ".js", ".html", ".css")
+                or relative.startswith(("tests/", "docs/", "web/assets/vendor/", ".git"))):
+            continue
+        if "github.com/YusufEminoglu/osm_3d_model" in path.read_text(encoding="utf-8", errors="replace"):
+            stale.append(relative)
+    viewer = (PLUGIN_DIR / "web" / "src" / "index.html").read_text(encoding="utf-8")
+    ok = _ok("the failure message's report address is metadata's tracker",
+             transport.ISSUES_URL == tracker, f"{transport.ISSUES_URL} vs {tracker}")
+    ok &= _ok("the Referer every Overpass request carries is metadata's repository",
+              osm_download.REFERER == repository, f"{osm_download.REFERER} vs {repository}")
+    ok &= _ok("the viewer's repository links open metadata's repository",
+              viewer.count(f'href="{repository}"') == 2, repository)
+    ok &= _ok("no shipped file points at the old GitHub address", not stale, ", ".join(stale))
+    return ok
+
+
 def test_icon_exists():
     icon = read_metadata().get("icon", "").strip()
     if not icon:
@@ -218,6 +248,7 @@ def run_all(iface):
         test_metadata(),
         test_no_percent_in_metadata(),
         test_icon_exists(),
+        test_links_reach_the_public_repository(),
         test_class_factory(),
         test_lifecycle(iface),
         test_dialog_lifecycle(iface),

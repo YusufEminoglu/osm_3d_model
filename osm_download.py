@@ -93,7 +93,7 @@ OVERPASS_ENDPOINTS = (
 #: Sent as the Referer on every request.  QGIS replaces a plugin's own
 #: User-Agent with its stock one but keeps this header, so the operators can
 #: tell this plugin's traffic apart and know whom to contact.
-REFERER = "https://github.com/YusufEminoglu/osm_3d_model"
+REFERER = "https://gitlab.com/geophilo1/osm_3d_model"
 #: Appended to QGIS's User-Agent where QGIS allows it (QGIS 4.2 and later).
 USER_AGENT = f"3D-OSM-Model-QGIS-Plugin/{PLUGIN_VERSION} (+{REFERER})"
 #: Kept for callers of the 1.9 `fetch_overpass(timeout_s=...)`: an upper bound
