@@ -20,10 +20,16 @@
   longer counts a folder of your own in the runs folder as a run it would
   delete, which made it report one run as "could not be deleted", and it says
   up front when a run is kept because a layer of the open project reads it.
+  Sizes just under a unit read "1.0 MB" or "1.0 GB", not "1024 KB".
+- Opening the dialog again re-reads the runs folder, so the Advanced hint and
+  the Reopen button match what is on disk after runs were added or removed
+  while the dialog was closed. What an earlier delete could not remove
+  completely is removed by the next click on **Delete old runs**, without
+  asking again, and the status line says how much it freed.
 - Buildings with an OpenStreetMap `height` but no roof tags are as tall as
   OSM says in the 3D viewer. The viewer put its default pitched roof on top of
   that height, which already includes the roof, so a building tagged 12 m
-  stood 14 m tall; the roof now fits under the height (at most 30 % of it) and
+  stood 14 m tall; the roof now fits under the height (at most 30 percent of it) and
   the walls stop lower. Heights from level counts and roofs from OSM roof tags
   are unchanged.
 - On Windows the viewer's local server now claims its port for itself. It
