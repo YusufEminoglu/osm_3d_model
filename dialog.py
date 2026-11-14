@@ -137,6 +137,10 @@ _PLACE_TOOLTIP = (
 _UTM_CODE = re.compile(r"\bEPSG:(32[67])(\d\d)\b")
 
 
+_RUNS_HINT = ("Every export is kept in its own folder under your QGIS profile, so a later "
+              "run never overwrites it. Nothing is deleted unless you ask.")
+
+
 def plain_crs(text: str) -> str:
     """Replace a bare UTM EPSG code ("EPSG:32635") with "UTM zone 35N"."""
     def zone(match):
@@ -521,9 +525,8 @@ class Osm3dModelDialog(QDialog):
         runs_row.addWidget(self.runs_folder_button)
         runs_row.addWidget(self.delete_runs_button)
         adv.addLayout(runs_row)
-        adv.addWidget(self._hint(
-            "Every export is kept in its own folder under your QGIS profile, so a later "
-            "run never overwrites it. Nothing is deleted unless you ask."))
+        self.runs_hint = self._hint(_RUNS_HINT)
+        adv.addWidget(self.runs_hint)
 
         self.adv_container.setVisible(False)
         lay.addWidget(self.adv_container)
@@ -902,6 +905,14 @@ class Osm3dModelDialog(QDialog):
 
     def set_cancel_enabled(self, enabled: bool):
         self.cancel_button.setEnabled(bool(enabled) and self._busy)
+
+    def set_runs_note(self, text: str):
+        """What the older runs take on disk, after the runs hint and on Delete old runs."""
+        note = " ".join(str(text or "").split())
+        self.runs_hint.setText(f"{_RUNS_HINT} {note}" if note else _RUNS_HINT)
+        self.delete_runs_button.setToolTip(
+            "Deletes every run folder except the newest one, after you confirm."
+            + (f" {note}" if note else ""))
 
     def set_has_last_run(self, has_run: bool):
         """'Reopen last viewer' once a run exists; 'Open sample city' before."""

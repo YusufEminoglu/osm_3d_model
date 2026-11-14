@@ -261,6 +261,89 @@ def _is_link(path: Path) -> bool:
     return bool(attributes & _REPARSE_POINT)
 
 
+def _run_candidates(root: Path, keep: Optional[Path]) -> List[tuple]:
+    """``(folder, held)`` for every folder Delete old runs may remove.
+
+    Only folders this plugin made (and leftovers of an earlier delete) are
+    listed; links, junctions and ``keep`` never are.  ``held`` is True for a
+    run that a layer of the open project still reads from: it is kept.
+    """
+    keep_resolved = None
+    if keep is not None:
+        with contextlib.suppress(OSError):
+            keep_resolved = Path(keep).resolve()
+    in_use = _run_folders_in_project(root)
+    children = []
+    with contextlib.suppress(OSError):
+        children = sorted(root.iterdir())
+    candidates = []
+    for child in children:
+        # only run folders this plugin made, and leftovers of an earlier delete
+        if not (_RUN_NAME.match(child.name) or child.name.startswith(".deleting-")):
+            continue
+        if not child.is_dir() or _is_link(child):
+            continue
+        resolved = None
+        with contextlib.suppress(OSError):
+            resolved = child.resolve()
+        if resolved is None or resolved == keep_resolved:
+            continue
+        candidates.append((child, resolved in in_use))
+    return candidates
+
+
+def _folder_bytes(folder: Path) -> int:
+    """Bytes of the files under ``folder``; links and junctions are not followed."""
+    total = 0
+    pending = [str(folder)]
+    while pending:
+        current = pending.pop()
+        with contextlib.suppress(OSError), os.scandir(current) as entries:
+            for entry in entries:
+                with contextlib.suppress(OSError):
+                    if entry.is_symlink():
+                        continue
+                    if entry.is_dir(follow_symlinks=False):
+                        if not _is_link(Path(entry.path)):
+                            pending.append(entry.path)
+                    elif entry.is_file(follow_symlinks=False):
+                        total += int(entry.stat(follow_symlinks=False).st_size)
+    return total
+
+
+def runs_usage(keep: Optional[Path] = None) -> dict:
+    """What the run folders hold on disk, and what Delete old runs would free.
+
+    ``older``: run folders that Delete old runs removes (``keep`` and the runs
+    the open project reads from excluded); ``older_bytes``: their size, with
+    any leftovers of an earlier delete; ``held``: runs kept because the
+    project reads from them; ``total_bytes``: every run folder together.
+    The runs live in the QGIS profile, which a roaming profile copies at every
+    sign-in, so their size is worth showing.
+    """
+    root = runs_root()
+    sizes = {child: _folder_bytes(child) for child in _run_folders(root) if not _is_link(child)}
+    usage = {"older": 0, "older_bytes": 0, "held": 0, "total_bytes": sum(sizes.values())}
+    for child, held in _run_candidates(root, keep):
+        if held:
+            usage["held"] += 1
+            continue
+        usage["older_bytes"] += sizes[child] if child in sizes else _folder_bytes(child)
+        if not child.name.startswith("."):
+            usage["older"] += 1
+    return usage
+
+
+def size_text(size: int) -> str:
+    """'640 KB', '12.4 MB', '1.3 GB' (1 MB = 1024 x 1024 bytes)."""
+    value = max(0, int(size or 0))
+    if value < 1024 * 1024:
+        return f"{max(1, round(value / 1024)) if value else 0} KB"
+    if value < 1024 ** 3:
+        return f"{value / 1024 ** 2:.1f} MB"
+    return f"{value / 1024 ** 3:.1f} GB"
+
+
 def delete_runs_except(keep: Optional[Path]) -> int:
     """Delete every run folder except ``keep``; return how many were removed.
 
@@ -270,27 +353,9 @@ def delete_runs_except(keep: Optional[Path]) -> int:
     so a run is either removed completely or left intact.
     """
     root = runs_root()
-    keep_resolved = None
-    if keep is not None:
-        with contextlib.suppress(OSError):
-            keep_resolved = Path(keep).resolve()
-    in_use = _run_folders_in_project(root)
     removed = 0
-    try:
-        children = sorted(root.iterdir())
-    except OSError:
-        return 0
-    for child in children:
-        # only run folders this plugin made, and leftovers of an earlier delete
-        if not (_RUN_NAME.match(child.name) or child.name.startswith(".deleting-")):
-            continue
-        if not child.is_dir() or _is_link(child):
-            continue
-        try:
-            resolved = child.resolve()
-        except OSError:
-            continue
-        if resolved == keep_resolved or resolved in in_use:
+    for child, held in _run_candidates(root, keep):
+        if held:
             continue
         doomed = root / f".deleting-{uuid.uuid4().hex}"
         try:

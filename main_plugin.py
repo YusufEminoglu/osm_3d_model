@@ -570,8 +570,20 @@ class Osm3dModelPlugin:
             return None
 
     def _refresh_last_run(self):
-        if self.dialog is not None:
-            self.dialog.set_has_last_run(self._latest_run() is not None)
+        if self.dialog is None:
+            return
+        latest = self._latest_run()
+        self.dialog.set_has_last_run(latest is not None)
+        usage = self._runs_usage(latest)
+        older = int(usage["older"])
+        note = ""
+        if older > 0:
+            note = (f"The {older} older run{'' if older == 1 else 's'} take"
+                    f"{'s' if older == 1 else ''} {builder.size_text(usage['older_bytes'])} "
+                    "in your QGIS profile; Delete old runs frees that space.")
+        set_note = getattr(self.dialog, "set_runs_note", None)
+        if callable(set_note):
+            set_note(note)
 
     def reopen_viewer(self):
         """Serve the newest run again, or the sample city before the first run."""
@@ -604,33 +616,45 @@ class Osm3dModelPlugin:
             webbrowser.open("file://" + folder.replace("\\", "/"))
 
     @staticmethod
-    def _older_run_count(keep) -> int:
+    def _runs_usage(keep) -> dict:
+        """builder.runs_usage(), or nothing to delete when the runs folder is unreadable."""
+        usage = getattr(builder, "runs_usage", None)
+        empty = {"older": 0, "older_bytes": 0, "held": 0, "total_bytes": 0}
+        if not callable(usage):
+            return empty
         try:
-            root = Path(builder.runs_root())
-            keep_path = Path(keep).resolve() if keep is not None else None
-            return sum(1 for child in root.iterdir()
-                       if child.is_dir() and not child.name.startswith(".")
-                       and child.resolve() != keep_path)
+            return dict(empty, **(usage(keep) or {}))
         except Exception:  # an unreadable runs folder holds nothing we can delete
-            return 0
+            return empty
 
     def _delete_old_runs(self):
         """Delete every run folder except the newest, after the user confirms."""
         if self._unloaded or self._running:
             return
         latest = self._latest_run()
-        older = self._older_run_count(latest)
+        usage = self._runs_usage(latest)
+        older, held = int(usage["older"]), int(usage["held"])
         if older <= 0:
             if self.dialog is not None:
-                self.dialog.set_status("There are no older runs to delete.", neutral=True)
+                text = "There are no older runs to delete."
+                if held:
+                    text += (f" {held} older run{' is' if held == 1 else 's are'} kept because "
+                             "a layer of this project reads from "
+                             f"{'it' if held == 1 else 'them'}.")
+                self.dialog.set_status(text, neutral=True)
             return
         kept = f" ({Path(latest).name})" if latest is not None else ""
+        also = ""
+        if held:
+            also = (f" {held} other run{' is' if held == 1 else 's are'} kept too, because a layer "
+                    f"of this project reads from {'it' if held == 1 else 'them'}.")
         parent = self.dialog if self.dialog is not None else (
             self.iface.mainWindow() if self.iface is not None else None)
         answer = QMessageBox.question(
             parent, "Delete old runs",
-            f"Delete {older} older run folder{'' if older == 1 else 's'}? "
-            f"The newest run{kept} is kept. This cannot be undone.",
+            f"Delete {older} older run folder{'' if older == 1 else 's'} "
+            f"({builder.size_text(usage['older_bytes'])})? "
+            f"The newest run{kept} is kept.{also} This cannot be undone.",
             QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
             QMessageBox.StandardButton.No,
         )
@@ -643,13 +667,15 @@ class Osm3dModelPlugin:
         except Exception as exc:  # say what went wrong instead of raising into Qt
             self._fail(f"Could not delete the old runs: {exc}")
             return
+        after = self._runs_usage(latest)
         if self.dialog is not None:
-            text = (f"Deleted {removed} old run folder{'' if removed == 1 else 's'}; "
-                    "the newest run is kept.")
-            left = self._older_run_count(latest)
+            freed = max(0, int(usage["older_bytes"]) - int(after["older_bytes"]))
+            text = (f"Deleted {removed} old run folder{'' if removed == 1 else 's'} and freed "
+                    f"{builder.size_text(freed)}; the newest run is kept.")
+            left = int(after["older"])
             if left > 0:
-                text += (f" {left} could not be deleted: a layer in the project or another "
-                         f"program still uses {'it' if left == 1 else 'them'}.")
+                text += (f" {left} could not be deleted: another program still has a file in "
+                         f"{'it' if left == 1 else 'them'} open.")
             self.dialog.set_status(text)
         self._refresh_last_run()
 

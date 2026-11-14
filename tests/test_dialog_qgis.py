@@ -1526,10 +1526,15 @@ def check_delete_old_runs(rig):
     for label in ("one", "two", "three"):
         runs.append(make_run(label))
         time.sleep(1.05)
+    # 2 MiB in the oldest run, and a folder of the user's own that no run
+    # owns: Delete old runs neither deletes nor counts it.
+    (runs[0] / "data" / "basemap.png").write_bytes(b"\0" * (2 * 1024 * 1024))
+    root = Path(builder.runs_root())
+    (root / "my notes").mkdir(exist_ok=True)
     plugin, dialog = rig.open_dialog()
     button = getattr(dialog, "delete_runs_button", None)
     check(button is not None, "there is no Delete old runs button")
-    root = Path(builder.runs_root())
+    hint = getattr(getattr(dialog, "runs_hint", None), "text", lambda: "")()
     from qgis.PyQt.QtWidgets import QMessageBox
 
     rig.boxes.answer = QMessageBox.StandardButton.No
@@ -1541,17 +1546,31 @@ def check_delete_old_runs(rig):
     pump(0.3)
     after_yes = sorted(p.name for p in root.iterdir() if p.is_dir() and not p.name.startswith("."))
     questions = [text for kind, text in rig.boxes.shown if kind == "question"]
+    status = dialog.status.text()
     problems = []
     if len(questions) != 2:
         problems.append(f"{len(questions)} confirmations asked for two clicks")
-    if len(after_no) != 3:
+    if len(after_no) != 4:
         problems.append(f"answering No still deleted runs: {after_no}")
-    if after_yes != [runs[-1].name]:
-        problems.append(f"after Yes the runs folder holds {after_yes}, not just {runs[-1].name}")
-    if "2" not in dialog.status.text():
-        problems.append(f"the status does not say how many were deleted: {dialog.status.text()!r}")
+    if after_yes != sorted(["my notes", runs[-1].name]):
+        problems.append(f"after Yes the runs folder holds {after_yes}, not just {runs[-1].name} "
+                        "and the user's own folder")
+    # 1.10-1.11 asked "Delete 3 older run folders?" (the user's folder counted),
+    # gave no size, and then said one "could not be deleted".
+    if not questions or "Delete 2 older run folders (2.0 MB)?" not in questions[0]:
+        problems.append(f"the question does not name the 2 runs and their 2.0 MB: {questions[:1]!r}")
+    if "Deleted 2 old run folders and freed 2.0 MB" not in status or "could not" in status:
+        problems.append(f"the status does not say what was deleted and freed: {status!r}")
+    if "The 2 older runs take 2.0 MB in your QGIS profile" not in hint:
+        problems.append(f"the Advanced runs hint does not show what the older runs take: {hint!r}")
+    after_hint = dialog.runs_hint.text() if hasattr(dialog, "runs_hint") else ""
+    if "older run" in after_hint:
+        problems.append(f"the runs hint still names older runs after they were deleted: {after_hint!r}")
+    import shutil
+
+    shutil.rmtree(root / "my notes", ignore_errors=True)
     fail_if(problems)
-    return f"asked twice; kept {after_yes}; {dialog.status.text()!r}"
+    return f"asked twice; kept {after_yes}; {status!r}"
 
 
 def check_real_build_end_to_end(rig):

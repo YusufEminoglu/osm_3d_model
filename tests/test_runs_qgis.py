@@ -612,6 +612,39 @@ def check_server_ports_busy():
             sock.close()
 
 
+@check("runs_usage: what Delete old runs would free, in plain sizes")
+def check_runs_usage():
+    from osm_3d_model import builder
+
+    require(hasattr(builder, "runs_usage"), "builder has no runs_usage(): the dialog cannot say "
+                                            "how much space the old runs take")
+    root = builder.runs_root()
+    keep = run_folder(STATE["run_b"])
+    stranger = root / "exports of my own"
+    stranger.mkdir(exist_ok=True)
+    (stranger / "big.bin").write_bytes(b"\0" * 4096)
+    try:
+        expected_older, expected_bytes, total = 0, 0, 0
+        for child in root.iterdir():
+            if not child.is_dir():
+                continue
+            size = sum(path.stat().st_size for path in child.rglob("*") if path.is_file())
+            total += size
+            if child != keep and child != stranger:
+                expected_older += 1
+                expected_bytes += size
+        usage = builder.runs_usage(keep)
+        require(usage["older"] == expected_older and usage["older_bytes"] == expected_bytes,
+                f"runs_usage {usage} vs {expected_older} older runs of {expected_bytes} bytes")
+        require(usage["total_bytes"] == total and usage["held"] == 0, f"total {usage} vs {total}")
+        require(expected_bytes > 0, "the older runs hold no bytes; the check proves nothing")
+    finally:
+        shutil.rmtree(stranger, ignore_errors=True)
+    texts = [builder.size_text(value) for value in (0, 512, 700 * 1024, 5 * 1024 ** 2 + 1, 3 * 1024 ** 3)]
+    require(texts == ["0 KB", "1 KB", "700 KB", "5.0 MB", "3.0 GB"], f"size_text gave {texts}")
+    return f"{usage['older']} older runs, {builder.size_text(usage['older_bytes'])}"
+
+
 @check("delete_runs_except keeps the chosen run and removes the others")
 def check_delete_runs():
     from osm_3d_model import builder
@@ -694,6 +727,7 @@ CHECKS = (
     check_server_host,
     check_server_listing,
     check_server_ports_busy,
+    check_runs_usage,
     check_delete_runs,
     check_links_stay_inside,
 )

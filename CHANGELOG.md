@@ -13,6 +13,13 @@
   sent to the OpenStreetMap servers now point to the public GitLab repository
   (https://gitlab.com/geophilo1/osm_3d_model). They pointed to a GitHub page
   that no longer opens for visitors.
+- Run folders say what they take on disk. The runs live in your QGIS profile,
+  which a roaming profile copies at every sign-in, so the Advanced section now
+  says how much space the older runs take, **Delete old runs** asks "Delete 2
+  older run folders (340 MB)?", and afterwards says how much it freed. It no
+  longer counts a folder of your own in the runs folder as a run it would
+  delete, which made it report one run as "could not be deleted", and it says
+  up front when a run is kept because a layer of the open project reads it.
 
 ## [1.11.1] - 2026-11-13
 
