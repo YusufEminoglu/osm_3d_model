@@ -1566,11 +1566,43 @@ def check_delete_old_runs(rig):
     after_hint = dialog.runs_hint.text() if hasattr(dialog, "runs_hint") else ""
     if "older run" in after_hint:
         problems.append(f"the runs hint still names older runs after they were deleted: {after_hint!r}")
+    # A run that appears while the dialog is closed (another QGIS window, a
+    # folder copied back) shows up when it is opened again; until 1.11 the
+    # runs state was read only the first time the dialog was built.
+    time.sleep(1.05)
+    make_run("four")
+    dialog.hide()
+    pump(0.1)
+    plugin.show_dialog()
+    pump(0.2)
+    reopened_hint = dialog.runs_hint.text() if hasattr(dialog, "runs_hint") else ""
+    if "The 1 older run takes" not in reopened_hint:
+        problems.append(f"reopening the dialog did not refresh the runs hint: {reopened_hint!r}")
+    button.click()
+    pump(0.3)
+    # What an earlier delete could not finish (a ".deleting-" folder) is
+    # removed by the next click even with no older run left, without asking
+    # again: the user confirmed that delete already.
+    leftover = root / ".deleting-0123456789abcdef"
+    leftover.mkdir(exist_ok=True)
+    (leftover / "basemap.png").write_bytes(b"\0" * (1024 * 1024))
+    asked_before = len([kind for kind, _text in rig.boxes.shown if kind == "question"])
+    button.click()
+    pump(0.3)
+    asked_after = len([kind for kind, _text in rig.boxes.shown if kind == "question"])
+    leftover_status = dialog.status.text()
+    if leftover.exists() or asked_after != asked_before:
+        problems.append(f"the leftover of an earlier delete was not removed silently: "
+                        f"exists={leftover.exists()} questions {asked_before}->{asked_after}")
+    if ("There are no older runs to delete." not in leftover_status
+            or "1.0 MB left over from an earlier delete was removed." not in leftover_status):
+        problems.append(f"the status does not say the leftover was removed: {leftover_status!r}")
     import shutil
 
     shutil.rmtree(root / "my notes", ignore_errors=True)
+    shutil.rmtree(leftover, ignore_errors=True)
     fail_if(problems)
-    return f"asked twice; kept {after_yes}; {status!r}"
+    return f"asked twice; kept {after_yes}; {status!r}; then {leftover_status!r}"
 
 
 def check_real_build_end_to_end(rig):

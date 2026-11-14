@@ -309,6 +309,11 @@ class Osm3dModelPlugin:
             self.dialog.area_probe = self._area_summary
             self._refresh_last_run()
             self._connect_canvas_probe()
+        elif not self._running and not self.dialog.isVisible():
+            # Runs can change while the dialog is closed (removed in the file
+            # manager, or added by another QGIS window): reopening shows the
+            # runs folder as it is now, not as it was the first time.
+            self._refresh_last_run()
         self.dialog.show()
         self.dialog.raise_()
         self.dialog.activateWindow()
@@ -635,8 +640,19 @@ class Osm3dModelPlugin:
         usage = self._runs_usage(latest)
         older, held = int(usage["older"]), int(usage["held"])
         if older <= 0:
+            leftover = int(usage["older_bytes"])
+            freed = 0
+            if leftover > 0:
+                # Only what an earlier, confirmed delete could not finish
+                # (".deleting-..." folders) is left to free: finish it now.
+                with contextlib.suppress(Exception):
+                    builder.delete_runs_except(latest)
+                freed = max(0, leftover - int(self._runs_usage(latest)["older_bytes"]))
             if self.dialog is not None:
                 text = "There are no older runs to delete."
+                if freed > 0:
+                    text += (f" {builder.size_text(freed)} left over from an earlier delete "
+                             "was removed.")
                 if held:
                     text += (f" {held} older run{' is' if held == 1 else 's are'} kept because "
                              "a layer of this project reads from "
