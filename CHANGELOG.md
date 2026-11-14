@@ -26,6 +26,10 @@
   stood 14 m tall; the roof now fits under the height (at most 30 % of it) and
   the walls stop lower. Heights from level counts and roofs from OSM roof tags
   are unchanged.
+- On Windows the viewer's local server now claims its port for itself. It
+  used to allow address reuse, which on Windows lets a second program bind
+  the very port the viewer listens on and answer the browser's requests for
+  the viewer and your exported layers.
 
 ## [1.11.1] - 2026-11-13
 

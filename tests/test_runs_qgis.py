@@ -587,6 +587,25 @@ def hold_ports(count=3, first=8150, last=8400):
     raise AssertionError(f"could not hold {count} consecutive local ports for the test")
 
 
+@check("no other program can bind the viewer's port and take over its requests")
+def check_server_port_exclusive():
+    if not hasattr(socket, "SO_EXCLUSIVEADDRUSE"):
+        return "skipped: SO_REUSEADDR cannot share a listening port on this system"
+    server = _server()
+    intruder = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        intruder.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+        try:
+            intruder.bind(("127.0.0.1", server.port))
+        except OSError as error:
+            return f"a second socket with SO_REUSEADDR is refused port {server.port}: {error}"
+        raise AssertionError(f"another socket bound port {server.port} next to the viewer server "
+                             "(SO_REUSEADDR on Windows): it could answer the viewer's requests")
+    finally:
+        intruder.close()
+        server.stop()
+
+
 @check("every port busy: ServerUnavailable with a plain sentence")
 def check_server_ports_busy():
     from osm_3d_model import server as server_module
@@ -726,6 +745,7 @@ CHECKS = (
     check_server_data_dir,
     check_server_host,
     check_server_listing,
+    check_server_port_exclusive,
     check_server_ports_busy,
     check_runs_usage,
     check_delete_runs,

@@ -113,10 +113,28 @@ class QuietHandler(http.server.SimpleHTTPRequestHandler):
         return None
 
 
+#: Windows' option that keeps every other socket off the server's port.
+_EXCLUSIVE_ADDRESS = getattr(socket, "SO_EXCLUSIVEADDRUSE", None)
+
+
 class ReusableTcpServer(socketserver.ThreadingTCPServer):
-    allow_reuse_address = True
+    """The viewer's server socket, which no other program can share.
+
+    On Windows SO_REUSEADDR does not mean "reuse a port in TIME_WAIT" as it
+    does elsewhere: it lets a second socket bind the very port the server
+    listens on and take over the browser's requests for the viewer and the
+    user's exports.  There the port is claimed with SO_EXCLUSIVEADDRUSE
+    instead; elsewhere SO_REUSEADDR keeps its harmless meaning.
+    """
+
+    allow_reuse_address = _EXCLUSIVE_ADDRESS is None
     daemon_threads = True
     owner = None
+
+    def server_bind(self):
+        if _EXCLUSIVE_ADDRESS is not None:
+            self.socket.setsockopt(socket.SOL_SOCKET, _EXCLUSIVE_ADDRESS, 1)
+        super().server_bind()
 
 
 class Osm3dServer:
