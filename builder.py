@@ -337,9 +337,11 @@ def runs_usage(keep: Optional[Path] = None) -> dict:
 def size_text(size: int) -> str:
     """'640 KB', '12.4 MB', '1.3 GB' (1 MB = 1024 x 1024 bytes)."""
     value = max(0, int(size or 0))
-    if value < 1024 * 1024:
+    # Each unit is chosen on the rounded figure, so 1023.6 KB reads "1.0 MB"
+    # and 1023.97 MB reads "1.0 GB", never "1024 KB" or "1024.0 MB".
+    if round(value / 1024) < 1024:
         return f"{max(1, round(value / 1024)) if value else 0} KB"
-    if value < 1024 ** 3:
+    if round(value / 1024 ** 2, 1) < 1024:
         return f"{value / 1024 ** 2:.1f} MB"
     return f"{value / 1024 ** 3:.1f} GB"
 

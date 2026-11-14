@@ -659,8 +659,13 @@ def check_runs_usage():
         require(expected_bytes > 0, "the older runs hold no bytes; the check proves nothing")
     finally:
         shutil.rmtree(stranger, ignore_errors=True)
-    texts = [builder.size_text(value) for value in (0, 512, 700 * 1024, 5 * 1024 ** 2 + 1, 3 * 1024 ** 3)]
-    require(texts == ["0 KB", "1 KB", "700 KB", "5.0 MB", "3.0 GB"], f"size_text gave {texts}")
+    sizes = (0, 512, 700 * 1024, 5 * 1024 ** 2 + 1, 3 * 1024 ** 3,
+             # just under a unit: rounding must move to the next unit, not
+             # print "1024 KB" or "1024.0 MB"
+             1024 ** 2 - 400, 1024 ** 3 - 30 * 1024)
+    texts = [builder.size_text(value) for value in sizes]
+    require(texts == ["0 KB", "1 KB", "700 KB", "5.0 MB", "3.0 GB", "1.0 MB", "1.0 GB"],
+            f"size_text gave {texts}")
     return f"{usage['older']} older runs, {builder.size_text(usage['older_bytes'])}"
 
 
