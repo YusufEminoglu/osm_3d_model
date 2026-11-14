@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.12.0] - 2026-11-14
 
 - When every OpenStreetMap server asked during a run is busy (HTTP 5xx or a
   full queue), the run no longer ends in an error you have to retry by hand:
