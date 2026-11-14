@@ -319,7 +319,7 @@ The browser viewer is intentionally lean and English-only. The toolbar focuses o
 | The Nominatim service of QGIS, `nominatim.qgis.org` | The place name you type | Each place search |
 | The OpenStreetMap tile servers, `tile.openstreetmap.org` | Requests for map tiles | Only after you add the OpenStreetMap basemap: to draw the map and, when it is the underlay, the image under the model |
 
-A run asks `overpass-api.de` first, because `overpass.private.coffee` did not answer at all when this release was tested and leading with it made every first run wait 55 seconds. Once a server has delivered, the one that delivered last is asked first, also after QGIS restarts. Each server gets one request per run, and another only after a dropped connection.
+A run asks `overpass-api.de` first, because `overpass.private.coffee` did not answer at all when this release was tested and leading with it made every first run wait 55 seconds. Once a server has delivered, the one that delivered last is asked first, also after QGIS restarts. Each server gets one request per run, and another only after a dropped connection, or once when every server asked was busy: the run then waits for the first server's rest to end (45 seconds after a busy answer) and asks once more, and Cancel stops the wait.
 
 A basemap layer of your own, such as satellite tiles, is fetched from its provider when it is rendered as the underlay. Nothing else leaves your computer: the viewer runs from a local server bound to 127.0.0.1 and loads no files from the internet, and the runs, the stored copies of downloads and the server rests stay on your disk. The GitHub and OpenStreetMap links in the viewer open only when you click them.
 

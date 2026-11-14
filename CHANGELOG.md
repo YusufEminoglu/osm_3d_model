@@ -1,5 +1,14 @@
 # Changelog
 
+## [Unreleased]
+
+- When every OpenStreetMap server asked during a run is busy (HTTP 5xx, a full
+  queue, or a query that ran out of server time), the run no longer ends in an
+  error you have to retry by hand: it waits for the first server's rest to end
+  (45 seconds after a busy answer), says so in the status line, and asks once
+  more. Cancel stops the wait at once. A server that asked to slow down or
+  refused the computer is still never retried.
+
 ## [1.11.1] - 2026-11-13
 
 - Source code and issue tracker links (repository, tracker) now point to the public GitLab repository: https://gitlab.com/geophilo1/osm_3d_model

@@ -354,6 +354,33 @@ def click(worker: Worker, servers: FakeOverpass, *, use_cache: bool = False, fee
                finished, box.get("done"))
 
 
+@contextlib.contextmanager
+def shifted_time():
+    """A host board on clocks the check advances, and waits that advance them
+    instead of sleeping: a 45 s rest before a retry round costs no real time.
+    Yields the list of waits asked for, in seconds."""
+    from osm_3d_model.net.hosts import HostBoard
+
+    module = od()
+    mono, wall = ShiftClock(time.monotonic), ShiftClock(time.time)
+    waits: List[float] = []
+    original_board, original_wait = module.BOARD, module._cancellable_wait
+
+    def wait(seconds, feedback) -> None:
+        module._raise_if_cancelled(feedback)
+        waits.append(float(seconds))
+        mono.advance(seconds)
+        wall.advance(seconds)
+
+    module.BOARD = HostBoard(clock=mono, wall=wall)
+    module._cancellable_wait = wait
+    try:
+        yield waits
+    finally:
+        module.BOARD = original_board
+        module._cancellable_wait = original_wait
+
+
 def fresh(servers: FakeOverpass, **modes) -> None:
     """A clean start for one check: no rests, no saved answers, new scripts."""
     from osm_3d_model.tests._offline import forget_servers
@@ -522,13 +549,51 @@ def check_busy(c: Checks, worker: Worker, servers: FakeOverpass) -> None:
          "(1.9.1 said 'Using cached OSM' and had no outcome)",
          age_ok and again.status == ["Using the copy downloaded less than a minute ago; no request sent."],
          f"{again.status} saved_at={getattr(outcome, 'saved_at', None)}")
+    with shifted_time() as waits:
+        fresh(servers, a="h504", b="h504")
+        run = click(worker, servers)
+        retry_lines = [line for line in run.status if "Every server asked was busy, so the download "
+                       "asks once more in 45 seconds. Cancel stops the wait." in line]
+        c.ok("504 on both: one request each, then one more round after the 45 s rest, and no "
+             "more (1.10-1.11 ended the click at once; 1.9.1 asked each twice 1.2 s apart)",
+             run.count("a") == 2 and run.count("b") == 2 and len(retry_lines) == 1
+             and any(44 <= wait <= 45 for wait in waits), f"a={run.count('a')} b={run.count('b')} "
+             f"waits={[round(w) for w in waits]} status={' | '.join(run.status)[:300]}")
+        c.ok("504 on both rounds: the rests double to 90 s and the advice is still 'busy'",
+             85 <= remaining(a) <= 90 and 85 <= remaining(b) <= 90
+             and run.message.startswith("The OpenStreetMap servers are busy.")
+             and f"{a}, {b}: was busy (HTTP 504)" in run.message,
+             f"rests {remaining(a):.0f}/{remaining(b):.0f} s; {run.message[:200]}")
+    with shifted_time():
+        fresh(servers, a=("h504", "ok"), b="h504")
+        run = click(worker, servers)
+        c.ok("504 on both, then data: the retry round delivers and the user never sees an error",
+             run.payload is not None and run.error is None and run.count("a") == 2
+             and run.count("b") == 1 and getattr(run.outcome, "host", "") == a,
+             f"a={run.count('a')} b={run.count('b')} error={run.message[:120]!r}")
+    with shifted_time() as waits:
+        fresh(servers, a="h502", b="h429")
+        run = click(worker, servers)
+        c.ok("502 and 429: a server that asked to slow down is never retried, so no second round",
+             run.count("a") == 1 and run.count("b") == 1 and not [w for w in waits if w > 30],
+             f"a={run.count('a')} b={run.count('b')} waits={[round(w) for w in waits]}")
     fresh(servers, a="h504", b="h504")
-    run = click(worker, servers)
-    c.ok("504 on both: one request each, 45 s rests, 'busy' advice (1.9.1: two each)",
-         run.count("a") == 1 and run.count("b") == 1 and remaining(b) > 40
-         and run.message.startswith("The OpenStreetMap servers are busy.")
-         and "Try again in about a minute." in run.message
-         and f"{a}, {b}: was busy (HTTP 504)" in run.message, run.message[:200])
+    feedback = QgsFeedback()
+    marks: Dict[str, float] = {}
+
+    def tick(seconds: float) -> None:
+        if seconds > 1.5 and "cancel" not in marks:
+            marks["cancel"] = time.monotonic()
+            feedback.cancel()
+
+    run = click(worker, servers, feedback=feedback, limit=12.0, on_tick=tick)
+    cancelled = getattr(od(), "OsmDownloadCancelled", None) or od().OsmDownloadError
+    took = (run.done_at - marks["cancel"]) if run.finished and "cancel" in marks else None
+    c.ok("Cancel during the wait before the second round ends the click within 2 s and sends "
+         "nothing more", took is not None and took < 2.0 and isinstance(run.error, cancelled)
+         and run.count("a") == 1 and run.count("b") == 1,
+         f"finished={run.finished} took={None if took is None else round(took, 2)} "
+         f"a={run.count('a')} b={run.count('b')} error={run.message!r}")
 
 
 def check_hang(c: Checks, worker: Worker, servers: FakeOverpass) -> None:

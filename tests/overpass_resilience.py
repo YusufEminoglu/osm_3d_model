@@ -31,6 +31,7 @@ pointing at a throwaway folder (docs/TRAPS.md 4.6):
 from __future__ import annotations
 
 import ast
+import math
 import os
 import sys
 import tempfile
@@ -55,6 +56,7 @@ from osm_3d_model.tests.test_overpass_rules_qgis import (  # noqa: E402
     attempts,
     click,
     fresh,
+    shifted_time,
 )
 
 QGIS_TIMEOUT_MS = 4000
@@ -94,17 +96,28 @@ def check_status_and_one_request(c: Checks, worker: Worker, servers: FakeOverpas
     """Through the 1.9 API, which both versions have."""
     a = servers.host("a")
     only(servers, "a")
-    for mode, code, expected_rest in (("h429", 429, 60), ("h502", 502, 45), ("h404", 404, 120)):
-        fresh(servers, a=mode)
-        run = click(worker, servers, legacy=True)
-        c.ok(f"HTTP {code} is read although QGIS reports the request as failed "
-             "(1.9.1 showed Qt's 'server replied' text, the status branch never ran)",
-             f"HTTP {code}" in run.message and "server replied" not in run.message,
-             run.message[-110:])
-        c.ok(f"HTTP {code}: one request, no retry on the same server (1.9.1: a second one 1.2 s later)",
-             run.count("a") == 1, f"{run.count('a')} requests")
-        c.ok(f"HTTP {code}: the server rests {expected_rest} s (1.9.1 kept no rest)",
-             expected_rest - 5 <= rest(a) <= expected_rest, f"rests {rest(a):.1f} s")
+    # A busy answer (502) earns one more round after its 45 s rest; that
+    # wait is shifted, not slept.  The second 502 doubles the rest to 90 s.
+    for mode, code, expected_rest, requests in (("h429", 429, 60, 1), ("h502", 502, 90, 2),
+                                                 ("h404", 404, 120, 1)):
+        with shifted_time() as waits:
+            fresh(servers, a=mode)
+            run = click(worker, servers, legacy=True)
+            c.ok(f"HTTP {code} is read although QGIS reports the request as failed "
+                 "(1.9.1 showed Qt's 'server replied' text, the status branch never ran)",
+                 f"HTTP {code}" in run.message and "server replied" not in run.message,
+                 run.message[-110:])
+            if requests == 1:
+                c.ok(f"HTTP {code}: one request, no retry on the same server "
+                     "(1.9.1: a second one 1.2 s later)", run.count("a") == 1,
+                     f"{run.count('a')} requests")
+            else:
+                c.ok(f"HTTP {code}: one more request only after the 45 s rest, and no more "
+                     "(1.9.1: a second one 1.2 s later; 1.10-1.11: none)",
+                     run.count("a") == 2 and any(44 <= wait <= 45 for wait in waits),
+                     f"{run.count('a')} requests, waits {[round(w) for w in waits]}")
+            c.ok(f"HTTP {code}: the server rests {expected_rest} s (1.9.1 kept no rest)",
+                 expected_rest - 5 <= rest(a) <= expected_rest, f"rests {rest(a):.1f} s")
     c.ok("the 1.2 s same-server retry is gone (MIRROR_RETRY_DELAY_S in 1.9.1)",
          not hasattr(od(), "MIRROR_RETRY_DELAY_S"))
 
@@ -118,7 +131,9 @@ def check_doubling(c: Checks, worker: Worker, servers: FakeOverpass) -> None:
     for _round in range(6):
         run = click(worker, servers)
         requests.append(run.count("a"))
-        rests.append(round(rest(a)))
+        # Rounded up: the rest has already run for the moment the click took
+        # to return, and round() read 119.4 s as 119 (a flake on QGIS 4.2).
+        rests.append(math.ceil(rest(a)))
         advance(rest(a) + 1)
     c.ok("a server that keeps answering 429 rests 60, 120, 240, 480, 900, 900 s "
          "(doubling, capped at 15 minutes; 1.9.1 retried after 1.2 s every time)",

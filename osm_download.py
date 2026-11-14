@@ -119,6 +119,17 @@ SETTINGS_GROUP = "osm_3d_model/hosts"
 #: The board every download in this QGIS session shares (read at call time).
 BOARD = _hosts.HostBoard()
 
+#: When every server asked during a click was busy (HTTP 5xx, a full queue,
+#: or a query that ran out of server time), the click waits for the first
+#: server's rest to end and asks once more, instead of ending in an error the
+#: user must retry by hand.  A refusal (429, 403/406), an unreachable server,
+#: a hang or an answer too large for one download is never retried.  Read at
+#: call time, so a test can change them.
+BUSY_RETRY_ROUNDS = 1
+#: Longest wait before that one more round; a longer rest ends the click.
+BUSY_RETRY_MAX_WAIT_S = 60.0
+_BUSY_RETRY_KINDS = frozenset({_transport.BUSY, _transport.SERVER_TIMEOUT})
+
 
 class OsmDownloadError(RuntimeError):
     """A download or build step failed; ``str(error)`` is the final user text."""
@@ -558,6 +569,32 @@ def _failure_message(result: _hosts.HostResult, hosts, board: _hosts.HostBoard) 
     return _transport.failure_report(answers, wait_s).message
 
 
+def _busy_retry_rounds() -> int:
+    with contextlib.suppress(TypeError, ValueError):
+        return max(0, int(BUSY_RETRY_ROUNDS))
+    return 0
+
+
+def _busy_retry_wait(result: _hosts.HostResult, hosts, board: _hosts.HostBoard) -> Optional[float]:
+    """Seconds to wait before one more round, or None when none is due.
+
+    Only a click in which every server that was asked answered "busy" earns
+    it, and only when the first rest ends within BUSY_RETRY_MAX_WAIT_S.
+    """
+    if result.kind != _hosts.LOST or not result.answers:
+        return None
+    if any(verdict.kind not in _BUSY_RETRY_KINDS for _host, verdict in result.answers):
+        return None
+    wait_s = min((board.remaining(host) for host in hosts), default=0.0)
+    try:
+        limit = float(BUSY_RETRY_MAX_WAIT_S)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(wait_s) or wait_s > limit:
+        return None
+    return max(0.0, wait_s)
+
+
 def _fetch(min_lat, min_lon, max_lat, max_lon, use_cache: bool, status, feedback,
            transfer_cap: Optional[float] = None) -> FetchOutcome:
     south, west, north, east = _checked_bbox(min_lat, min_lon, max_lat, max_lon)
@@ -627,11 +664,22 @@ def _fetch(min_lat, min_lon, max_lat, max_lon, use_cache: bool, status, feedback
         else:
             pending.append(f"{host} {verdict.detail}. ")
 
-    try:
-        result = _hosts.ask_hosts(hosts, attempt, board, pause, notify,
-                                  reset_retry=_reask_after_drop())
-    finally:
-        _save_board(board)
+    rounds_left = _busy_retry_rounds()
+    while True:
+        try:
+            result = _hosts.ask_hosts(hosts, attempt, board, pause, notify,
+                                      reset_retry=_reask_after_drop())
+        finally:
+            _save_board(board)
+        if result.kind == _transport.OK or rounds_left <= 0:
+            break
+        wait_s = _busy_retry_wait(result, hosts, board)
+        if wait_s is None:
+            break
+        rounds_left -= 1
+        _say(status, f"{opening()}Every server asked was busy, so the download asks once more "
+                     f"in {_transport.duration_text(max(1.0, wait_s))}. Cancel stops the wait.")
+        _cancellable_wait(wait_s, feedback)
     if result.kind == _transport.OK and isinstance(result.payload, dict):
         _write_cache(key, result.payload)
         _say(status, f"{result.host} delivered the data.")
