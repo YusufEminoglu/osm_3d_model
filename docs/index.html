@@ -6,11 +6,44 @@
 <meta http-equiv="refresh" content="0; url=https://geophilo.com/osm_3d_model/manual.html">
 <link rel="canonical" href="https://geophilo.com/osm_3d_model/manual.html">
 <title>3D OSM Model — reference manual</title>
+<style id="mobile-guard">
+@media (max-width: 768px) {
+  img, video, canvas, iframe { max-width: 100%; height: auto; }
+  pre { max-width: 100%; overflow-x: auto; white-space: pre; }
+  code { overflow-wrap: anywhere; }
+  table { display: block; max-width: 100%; overflow-x: auto; }
+  aside, .sidebar, nav.sidebar { width: 100% !important; max-width: 100% !important; box-sizing: border-box; }
+  main, article, section, .content, .main { min-width: 0; max-width: 100%; overflow-wrap: break-word; }
+  header nav ul, .nav-links, header .links, header .actions, header .buttons, .header-links, .hero-actions { flex-wrap: wrap; }
+  #print-pdf-btn, .print-pdf-btn, .pdf-btn { display: none !important; }
+}
+@media (max-width: 768px) {
+  mjx-container { max-width: 100%; }
+  mjx-container[display="true"] { display: block; overflow-x: auto; overflow-y: hidden; }
+  header div, header nav, .navbar, .nav-container { flex-wrap: wrap; }
+  header { max-width: 100%; }
+}
+@media (max-width: 768px) {
+  section:has(> [class^="glow"]) { overflow-x: clip; }
+  .arch { grid-template-columns: minmax(0, 1fr) !important; }
+  .arch-node { flex-wrap: wrap; max-width: 100%; box-sizing: border-box; }
+  .formula { max-width: 100%; overflow-x: auto; overflow-y: hidden; }
+  main p .katex { display: inline-block; max-width: 100%; overflow-x: auto; overflow-y: hidden; vertical-align: middle; }
+}
+@media (max-width: 768px) {
+  [style*="grid-template-columns: 1fr 1fr"], [style*="grid-template-columns:1fr 1fr"], .lab-grid { grid-template-columns: minmax(0, 1fr) !important; }
+  .arch-bridge { white-space: normal; overflow-wrap: anywhere; }
+}
+@media (max-width: 768px) {
+  .changelog-wrapper, .footer-bottom, .footer-bottom > div { flex-wrap: wrap; min-width: 0; }
+  .changelog-entries, .changelog-entry { min-width: 0; overflow-wrap: anywhere; }
+}
+</style>
 </head>
 <body>
 <p>The 3D OSM Model reference manual is at
 <a href="https://geophilo.com/osm_3d_model/manual.html">geophilo.com/osm_3d_model/manual.html</a>.</p>
 <p>Source code and bug reports:
-<a href="https://github.com/YusufEminoglu/osm_3d_model">github.com/YusufEminoglu/osm_3d_model</a>.</p>
+<a href="https://gitlab.com/geophilo1/osm_3d_model">gitlab.com/geophilo1/osm_3d_model</a>.</p>
 </body>
 </html>
